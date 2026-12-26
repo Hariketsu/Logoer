@@ -18,9 +18,11 @@ struct SettingsView: View {
     @AppStorage("batteryColor") var batteryColor: Color = .white
     @AppStorage("userEmoji") var userEmoji = "🍎"
     @AppStorage("userImage") var userImage: URL = URL(fileURLWithPath: "/")
-    @AppStorage("maskInterval") var maskInterval = 5
+    @AppStorage("maskInterval") var maskInterval = 30
+    @AppStorage("maskAutoRefresh") var maskAutoRefresh: Bool = false
     @AppStorage("maskMode") var maskMode: Bool = false
     @AppStorage("shadowON") var shadowON: Bool = false
+    @ObservedObject private var model = dataModel
     @State private var importing = false
     
     var body: some View {
@@ -51,7 +53,11 @@ struct SettingsView: View {
                     Text("*Custom Emoji").tag("emoji")
                     Text("*Custom Image").tag("custom")
                 }
-                .onChange(of: logoStyle) { _ in createLogo() }
+                .onChange(of: logoStyle) { _ in
+                    Task { @MainActor in
+                        LogoCoordinator.shared.handleStyleChanged()
+                    }
+                }
                 if logoStyle == "color" {
                     ColorPicker("", selection: $userColor)
                 } else if logoStyle == "battery" {
@@ -104,23 +110,55 @@ struct SettingsView: View {
                 HStack(spacing: 2) {
                     Toggle("Auto-Mask", isOn: $maskMode)
                         .toggleStyle(.checkbox)
-                        .onChange(of: maskMode) { newValue in if newValue { refeshMask() }}
+                        .onChange(of: maskMode) { newValue in
+                            Task { @MainActor in
+                                LogoCoordinator.shared.handleMaskModeChanged(enabled: newValue)
+                            }
+                        }
                     SWInfoButton(showOnHover: false, fillMode: true, animatePopover: true, content: "Automatically capture the color of the menu bar and cover the system default Logo.".local, primaryColor: NSColor.controlAccentColor)
                         .frame(width: 19, height: 19)
                 }
                 HStack(spacing: 3) {
-                    Text("Refresh the mask every")
-                        .foregroundColor(maskMode ? .primary : .secondary.opacity(0.5))
-                    TextField("", value: $maskInterval, formatter: NumberFormatter())
-                        .onChange(of: maskInterval) { newValue in if newValue < 1 { maskInterval = 1 }}
+                    Toggle("Refresh every", isOn: $maskAutoRefresh)
+                        .toggleStyle(.checkbox)
                         .disabled(!maskMode)
-                        .frame(width: 25)
+                        .onChange(of: maskAutoRefresh) { _ in
+                            Task { @MainActor in
+                                LogoCoordinator.shared.updatePeriodicMaskTimer()
+                            }
+                        }
+                    TextField("", value: $maskInterval, formatter: NumberFormatter())
+                        .onChange(of: maskInterval) { newValue in
+                            if newValue < 5 { maskInterval = 5 }
+                            Task { @MainActor in
+                                LogoCoordinator.shared.updatePeriodicMaskTimer()
+                            }
+                        }
+                        .disabled(!maskMode || !maskAutoRefresh)
+                        .frame(width: 28)
                     Text("s")
-                        .foregroundColor(maskMode ? .primary : .secondary.opacity(0.5))
+                        .foregroundColor((maskMode && maskAutoRefresh) ? .primary : .secondary.opacity(0.5))
                 }
                 Toggle("Shadow", isOn: $shadowON)
                     .toggleStyle(.checkbox)
             }.frame(height: 20)
+            if maskMode && !model.hasScreenCaptureAccess {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundColor(.orange)
+                    Text("Screen Recording permission required for Auto-Mask.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    Spacer()
+                    Button("Open Settings") {
+                        CGRequestScreenCaptureAccess()
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                    .controlSize(.small)
+                }
+            }
             Divider()
             UpdaterSettingsView(updater: updaterController.updater)
             Spacer().frame(height: 10)

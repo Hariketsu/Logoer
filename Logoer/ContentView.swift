@@ -8,16 +8,27 @@
 import SwiftUI
 import SDWebImageSwiftUI
 
-struct maskImage {
-    let url: URL
-    let image: NSImage
-}
-
 class DataModel: ObservableObject {
-    @Published var fullScreens = [NSRect]()
-    @Published var masks = [maskImage]()
+    @Published var fullScreenDisplayIDs: Set<CGDirectDisplayID> = []
+    @Published var masks: [CGDirectDisplayID: NSImage] = [:]
     @Published var appIcon = getIcon(app: NSWorkspace.shared.frontmostApplication)
-    @Published var battery = getPowerState()
+    @Published var battery = iBattery(hasBattery: false, isCharging: false, isCharged: false, acPowered: false, timeLeft: "", batteryLevel: 0, levelColor: "my_gray")
+    @Published var hasScreenCaptureAccess = CGPreflightScreenCaptureAccess()
+    @Published var customImageCache: NSImage? = nil
+    private var cachedCustomImageURL: URL? = nil
+
+    func loadCustomImage(from url: URL, forceReload: Bool = false) {
+        guard url != URL(fileURLWithPath: "/"), url.pathExtension.lowercased() != "gif" else {
+            cachedCustomImageURL = nil
+            customImageCache = nil
+            return
+        }
+        if !forceReload && cachedCustomImageURL == url && customImageCache != nil {
+            return
+        }
+        cachedCustomImageURL = url
+        customImageCache = NSImage(contentsOf: url)
+    }
 }
 
 struct ContentView: View {
@@ -31,20 +42,20 @@ struct ContentView: View {
     @AppStorage("logoStyle") var logoStyle = "rainbow"
     @AppStorage("userImage") var userImage: URL = URL(fileURLWithPath: "/")
     @ObservedObject var model: DataModel
-    var screen: NSScreen!
-    var maskURL: URL!
-    
+    let displayID: CGDirectDisplayID
+    let hasTopNotchDesign: Bool
+
     var body: some View {
+        let isFullScreen = model.fullScreenDisplayIDs.contains(displayID)
         ZStack {
-            //Color.clear
-            if let image = model.masks.first(where: { $0.url == maskURL })?.image, maskMode  {
+            if let image = model.masks[displayID], maskMode {
                 Image(nsImage: image)
                     .resizable()
                     .scaledToFill()
-                    .frame(width: 24, height: screen.hasTopNotchDesign ? 23 : 24)
+                    .frame(width: 24, height: hasTopNotchDesign ? 23 : 24)
                     .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                    .offset(y: screen.hasTopNotchDesign ? -0.5 : 0)
-                    .opacity(model.fullScreens.contains(screen.frame) ? 0 : 1)
+                    .offset(y: hasTopNotchDesign ? -0.5 : 0)
+                    .opacity(isFullScreen ? 0 : 1)
             }
             ZStack {
                 if logoStyle == "color" {
@@ -170,7 +181,7 @@ struct ContentView: View {
                 } else if logoStyle == "emoji" {
                     if maskMode {
                         Text(userEmoji).font(.system(size: 15))
-                            .offset(y: screen.hasTopNotchDesign ? 1 : -0.5)
+                            .offset(y: hasTopNotchDesign ? 1 : -0.5)
                             .shadow(color: Color.black.opacity(shadowON ? 0.3 : 0.0), radius: 1.5, y: 1.5)
                     } else {
                         Text(userEmoji)
@@ -181,7 +192,7 @@ struct ContentView: View {
                     }
                 } else if logoStyle == "appicon" {
                     let color: Color = (iconStroke != "no") ? (iconStroke == "white" ? .white : .black) : .clear
-                    Image(nsImage: dataModel.appIcon)
+                    Image(nsImage: model.appIcon)
                         .interpolation(.high)
                         .resizable()
                         .scaledToFit()
@@ -190,29 +201,27 @@ struct ContentView: View {
                         .shadow(color: color, radius: 0, x: -0.5)
                         .shadow(color: color, radius: 0, y: 0.3)
                         .shadow(color: color, radius: 0, y: -0.5)
-                        .offset(y: screen.hasTopNotchDesign ? 0.5 : -0.5)
+                        .offset(y: hasTopNotchDesign ? 0.5 : -0.5)
                         .needOffset(x: -0.5, y: -0.5)
                         .shadow(color: Color.black.opacity(shadowON ? 0.3 : 0.0), radius: 1.5, y: 1.5)
                 } else if logoStyle == "custom" {
                     ZStack {
                         if userImage != URL(fileURLWithPath: "/") {
-                            if userImage.pathExtension == "gif" {
+                            if userImage.pathExtension.lowercased() == "gif" {
                                 WebImage(url: userImage)
                                     .interpolation(.high)
                                     .resizable()
                                     .scaledToFit()
-                            } else {
-                                if let i = NSImage(contentsOf: userImage) {
-                                    Image(nsImage: i)
-                                        .interpolation(.high)
-                                        .resizable()
-                                        .scaledToFit()
-                                }
+                            } else if let i = model.customImageCache {
+                                Image(nsImage: i)
+                                    .interpolation(.high)
+                                    .resizable()
+                                    .scaledToFit()
                             }
                         }
                     }
                     .frame(width: 18, height: 18)
-                    .offset(y: screen.hasTopNotchDesign ? 0.5 : -0.5)
+                    .offset(y: hasTopNotchDesign ? 0.5 : -0.5)
                     .needOffset(x: -0.5, y: -0.5)
                     .shadow(color: Color.black.opacity(shadowON ? 0.3 : 0.0), radius: 1.5, y: 1.5)
                 } else {
@@ -224,9 +233,9 @@ struct ContentView: View {
                         .needOffset(x: -0.5, y: -0.5)
                         .shadow(color: Color.black.opacity(shadowON ? 0.3 : 0.0), radius: 1.5, y: 1.5)
                 }
-            }.offset(y: screen.hasTopNotchDesign ? -1.5 : 0)
+            }.offset(y: hasTopNotchDesign ? -1.5 : 0)
         }
-        .opacity((model.fullScreens.contains(screen.frame) && !pinOnScreen) ? 0 : 1)
+        .opacity((isFullScreen && !pinOnScreen) ? 0 : 1)
         .frame(width: 24, height: 24)
     }
 }

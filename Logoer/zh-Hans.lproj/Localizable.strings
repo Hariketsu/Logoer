@@ -29,6 +29,9 @@
 "Auto-Mask" = "自动遮蔽";
 "Shadow" = "图标阴影";
 "Refresh the mask every" = "遮蔽罩刷新间隔:";
+"Refresh every" = "定时刷新:";
+"Screen Recording permission required for Auto-Mask." = "自动遮蔽需要“录屏与系统录音”权限";
+"Open Settings" = "打开设置";
 "s" = "秒";
 "Quit Logoer" = "退出 Logoer";
 "Check for Updates…" = "检查程序更新…";

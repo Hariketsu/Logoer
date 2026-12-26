@@ -30,12 +30,10 @@ func getPowerColor(_ level: Int) -> String {
 }
 
 func getPowerState() -> iBattery {
-    if deviceType.lowercased().contains("book") {
-        let internalFinder = InternalFinder()
-        if let internalBattery = internalFinder.getInternalBattery() {
-            if let level = internalBattery.charge {
-                return iBattery(hasBattery: true, isCharging: internalBattery.isCharging ?? false, isCharged :internalBattery.isCharged ?? false, acPowered: internalBattery.acPowered ?? false, timeLeft: internalBattery.timeLeft, batteryLevel: Int(level), levelColor: getPowerColor(Int(level)))
-            }
+    let internalFinder = InternalFinder()
+    if internalFinder.batteryPresent, let internalBattery = internalFinder.getInternalBattery() {
+        if let level = internalBattery.charge {
+            return iBattery(hasBattery: true, isCharging: internalBattery.isCharging ?? false, isCharged: internalBattery.isCharged ?? false, acPowered: internalBattery.acPowered ?? false, timeLeft: internalBattery.timeLeft, batteryLevel: Int(level), levelColor: getPowerColor(Int(level)))
         }
     }
     return iBattery(hasBattery: false, isCharging: false, isCharged: false, acPowered: false, timeLeft: "", batteryLevel: 0, levelColor: "my_gray")
@@ -104,7 +102,7 @@ class InternalBattery {
 }
 
 class InternalFinder {
-    private var serviceInternal: io_connect_t = 0 // io_object_t
+    private var serviceInternal: io_service_t = 0
     private var internalChecked: Bool = false
     private var hasInternalBattery: Bool = false
 
@@ -133,10 +131,10 @@ class InternalFinder {
     }
 
     fileprivate func close() {
-        IOServiceClose(self.serviceInternal)
-        IOObjectRelease(self.serviceInternal)
-
-        self.serviceInternal = 0
+        if self.serviceInternal != 0 {
+            IOObjectRelease(self.serviceInternal)
+            self.serviceInternal = 0
+        }
     }
 
     func getInternalBattery() -> InternalBattery? {
