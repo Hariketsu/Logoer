@@ -1,8 +1,8 @@
 # 
 <p align="center">
 <img src="./Logoer/Assets.xcassets/AppIcon.appiconset/icon_128x128@2x.png" width="200" height="200" />
-<h1 align="center">Logoer</h1>
-<h3 align="center">更换macOS菜单栏苹果logo样式的小工具<br><a href="./README.md">[English Version]</a>
+<h1 align="center">Logoer（修复版 Fork）</h1>
+<h3 align="center">更换 macOS 菜单栏苹果 Logo 样式的小工具<br>基于 <a href="https://github.com/lihaoyun6/Logoer">lihaoyun6/Logoer</a> 的 macOS 14+/27 修复分支<br><a href="./README.md">[English Version]</a></h3>
 </p>
 
 ## 运行截图

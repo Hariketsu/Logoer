@@ -1,8 +1,8 @@
 # 
 <p align="center">
 <img src="./Logoer/Assets.xcassets/AppIcon.appiconset/icon_128x128@2x.png" width="200" height="200" />
-<h1 align="center">Logoer</h1>
-<h3 align="center">Change the style of the Apple logo in macOS menu bar<br><a href="./README_zh.md">[中文版本]</a></h3> 
+<h1 align="center">Logoer (Maintained Fork)</h1>
+<h3 align="center">Change the style of the Apple logo in macOS menu bar<br>Fork of <a href="https://github.com/lihaoyun6/Logoer">lihaoyun6/Logoer</a> with macOS 14+/27 fixes<br><a href="./README_zh.md">[中文版本]</a></h3> 
 </p>
 
 ## Screenshots
